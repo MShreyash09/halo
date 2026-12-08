@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Halo Speak Out",
+  "version": "0.1.0",
+  "description": "Explore attention rules in a selected passage.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "reader.html",
+    "default_title": "Explain a passage"
+  }
+}

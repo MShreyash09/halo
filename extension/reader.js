@@ -1,0 +1,52 @@
+import {examples, explain} from "./rules.mjs";
+const el = id => document.getElementById(id);
+const passage = el("passage"), question = el("question");
+let exampleIndex = 0;
+function render(result) {
+  el("tokens").replaceChildren();
+  el("matrix").replaceChildren();
+  el("quote").hidden = true;
+  el("heading").textContent = result.title || "";
+  el("answer").textContent = result.message || "";
+  if (!result.rows) return;
+  const {rows,focus} = result;
+  el("answer").textContent = "Token " + focus + " can use positions " + rows[focus-1].join(", ") + ". Select a token to inspect its row.";
+  const table = document.createElement("table");
+  table.createCaption().textContent = "Rows read · columns are visible positions";
+  const labels = table.createTHead().insertRow();
+  for (const label of ["Token",1,2,3,4]) {
+    const cell = document.createElement("th"); cell.scope="col"; cell.textContent=label; labels.append(cell);
+  }
+  const body = table.createTBody();
+  rows.forEach((allowed,index) => {
+    const token = index+1, button = document.createElement("button");
+    button.textContent = "Token " + token;
+    button.setAttribute("aria-pressed",String(token === focus));
+    button.onclick = () => {question.value = "Which positions can token "+token+" attend to?"; render({...result,focus:token});};
+    el("tokens").append(button);
+    const row = body.insertRow(), label = document.createElement("th");
+    label.scope="row"; label.textContent=token; row.append(label);
+    if (token === focus) row.className="selected";
+    for (let j=1;j<=4;j++) {
+      const cell=row.insertCell(), visible=allowed.includes(j);
+      cell.textContent=visible?"Yes":"No"; if(visible) cell.className="visible";
+    }
+  });
+  el("matrix").append(table);
+  el("quote").textContent=result.quote; el("quote").hidden=false;
+}
+document.querySelector("form").onsubmit = event => {event.preventDefault(); render(explain(passage.value,question.value));};
+el("example").onclick = () => {
+  passage.value=examples[exampleIndex++ % examples.length][0];
+  question.value="Which positions can token 3 attend to?";
+  render(explain(passage.value,question.value));
+};
+for(const field of [passage,question]) field.oninput=()=>render({});
+async function readSelection(){
+  try {
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    const [selection]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>window.getSelection()?.toString() || ""});
+    if (!passage.value) passage.value=selection.result;
+  } catch {if(!passage.value) el("answer").textContent="Paste a passage or use an example on this page.";}
+}
+readSelection();
