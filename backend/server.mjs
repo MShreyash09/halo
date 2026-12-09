@@ -20,11 +20,16 @@ export function diagram(content, passage) {
     return {title:"Model response", message:spec.reason};
   const {n,focus,visible,quote} = spec ?? {};
   const position = x => Number.isInteger(x) && x >= 1 && x <= n;
-  if (spec?.kind !== "mask" || !Number.isInteger(n) || n < 1 || n > 8 ||
-      !position(focus) || !Array.isArray(visible) || visible.length !== n ||
-      !visible.every(row => Array.isArray(row) && row.every(position) && new Set(row).size === row.length) ||
-      typeof quote !== "string" || !quote.trim() || !passage.includes(quote))
-    throw new Error("Invalid diagram");
+  if (spec?.kind !== "mask") throw new Error("Unsupported diagram kind or missing abstention reason.");
+  if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error("Invalid sequence length.");
+  if (!position(focus)) throw new Error("Focus is outside the sequence.");
+  if (!Array.isArray(visible) || visible.length !== n) throw new Error("Expected one visibility list per token.");
+  for (const [i,row] of visible.entries()) {
+    if (!Array.isArray(row) || !row.every(position) || new Set(row).size !== row.length)
+      throw new Error("Invalid or repeated key position in row " + (i+1) + ".");
+  }
+  if (typeof quote !== "string" || !quote.trim() || !passage.includes(quote))
+    throw new Error("Supporting quote is missing or does not match the selected passage exactly.");
   return {title:"Model-generated attention mask", rows:visible, focus, quote};
 }
 
@@ -60,8 +65,12 @@ export function backend(endpoint, token, request = fetch) {
       });
       if (!response.ok) return reply(502,{error:"HF endpoint returned HTTP "+response.status+". Check endpoint status and token permissions."});
       const data=await response.json();
-      try {return reply(200,diagram(data.choices?.[0]?.message?.content,input.passage));}
-      catch {return reply(422,{error:"The model returned invalid diagram JSON or a quote outside the passage."});}
+      const raw = data.choices?.[0]?.message?.content;
+      try {return reply(200,diagram(raw,input.passage));}
+      catch (error) {
+        const reason = error instanceof SyntaxError ? "The reply is not valid JSON." : error.message;
+        return reply(422,{error:reason,raw:typeof raw === "string" ? raw : "(No text returned)"});
+      }
     } catch {return reply(502,{error:"Endpoint unreachable or timed out. Check the URL and endpoint status."});}
   });
 }

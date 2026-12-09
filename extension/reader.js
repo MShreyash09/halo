@@ -59,6 +59,19 @@ document.querySelector("form").onsubmit = async event => {
       body:JSON.stringify({passage:passage.value, question:question.value})
     });
     const data = await response.json();
+    if (response.status === 422 && typeof data.raw === "string") {
+      render({title:"Response validation failed",message:data.error});
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "View raw model reply";
+      const pre = document.createElement("pre");
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.overflowWrap = "anywhere";
+      pre.textContent = data.raw;
+      details.append(summary,pre);
+      el("matrix").append(details);
+      return;
+    }
     if (!response.ok) throw new Error(data.error || "Model request failed.");
     render(data);
   } catch (error) {
