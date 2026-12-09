@@ -1,7 +1,12 @@
+import {readFileSync} from "node:fs";
 import http from "node:http";
 import {pathToFileURL} from "node:url";
 
 import {linearPlot} from "../extension/linear.mjs";
+
+const attentionPrompt = readFileSync(new URL("../benchmark/attention-v1/prompt.txt", import.meta.url), "utf8")
+  .replaceAll("\r\n", "\n").trim();
+const equationPrompt = 'Return only JSON. For an explicit equation y = mx + b and a request to draw or explain it, return {"kind":"linear_plot","slope":m,"intercept":b} with numeric coefficients. Otherwise return {"kind":"insufficient","reason":"brief explanation"}.';
 
 export function diagram(content, passage) {
   const spec = JSON.parse(content);
@@ -48,9 +53,9 @@ export function backend(endpoint, token, request = fetch) {
       const response=await request(endpoint,{
         method:"POST", signal:AbortSignal.timeout(90000),
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-        body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",temperature:0,max_tokens:550,messages:[
-          {role:"system",content:'Return only JSON. For an explicit equation y = mx + b and a request to draw or explain it, return {"kind":"linear_plot","slope":m,"intercept":b} with numeric coefficients. The browser draws the graph. For token visibility use {"kind":"mask","n":4,"focus":3,"visible":[...],"quote":"exact passage excerpt"}. Use the requested focus, one-based positions, and one list per query token. Use four tokens unless specified (up to eight). If evidence is insufficient or the question is unsupported return {"kind":"insufficient","reason":"brief explanation"}.'},
-          {role:"user",content:JSON.stringify(input)}
+        body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",temperature:0,seed:42,max_tokens:550,messages:[
+          {role:"system",content:linearPlot(input.passage) ? equationPrompt : attentionPrompt},
+          {role:"user",content:"Passage: "+input.passage+"\nQuestion: "+input.question}
         ]})
       });
       if (!response.ok) return reply(502,{error:"HF endpoint returned HTTP "+response.status+". Check endpoint status and token permissions."});
