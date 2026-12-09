@@ -5,6 +5,8 @@ const el = id => document.getElementById(id);
 const passage = el("passage"), question = el("question");
 let exampleIndex = 0;
 function render(result) {
+  el("rawReply").hidden = typeof result.raw !== "string";
+  el("rawText").textContent = result.raw ?? "";
   el("tokens").replaceChildren();
   el("matrix").replaceChildren();
   el("quote").hidden = true;
@@ -60,16 +62,7 @@ document.querySelector("form").onsubmit = async event => {
     });
     const data = await response.json();
     if (response.status === 422 && typeof data.raw === "string") {
-      render({title:"Response validation failed",message:data.error});
-      const details = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "View raw model reply";
-      const pre = document.createElement("pre");
-      pre.style.whiteSpace = "pre-wrap";
-      pre.style.overflowWrap = "anywhere";
-      pre.textContent = data.raw;
-      details.append(summary,pre);
-      el("matrix").append(details);
+      render({title:"Response validation failed",message:data.error,raw:data.raw});
       return;
     }
     if (!response.ok) throw new Error(data.error || "Model request failed.");

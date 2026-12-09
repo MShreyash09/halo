@@ -66,7 +66,7 @@ export function backend(endpoint, token, request = fetch) {
       if (!response.ok) return reply(502,{error:"HF endpoint returned HTTP "+response.status+". Check endpoint status and token permissions."});
       const data=await response.json();
       const raw = data.choices?.[0]?.message?.content;
-      try {return reply(200,diagram(raw,input.passage));}
+      try {return reply(200,{...diagram(raw,input.passage),raw});}
       catch (error) {
         const reason = error instanceof SyntaxError ? "The reply is not valid JSON." : error.message;
         return reply(422,{error:reason,raw:typeof raw === "string" ? raw : "(No text returned)"});
