@@ -54,9 +54,17 @@ export function backend(endpoint, token, request = fetch) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const url=new URL(process.env.HF_ENDPOINT || "");
-  if (url.protocol !== "https:" || !url.hostname.endsWith(".endpoints.huggingface.cloud") || !process.env.HF_TOKEN)
-    throw new Error("Set HF_ENDPOINT to your dedicated HTTPS inference URL and HF_TOKEN to your own token.");
+  const endpoint = process.env.HF_ENDPOINT?.trim();
+  const url = endpoint && URL.parse(endpoint);
+  let error;
+  if (!endpoint) error = "HF_ENDPOINT is empty. Export the inference URL from the endpoint API tab in this terminal.";
+  else if (!url || url.protocol !== "https:" || !url.hostname.endsWith(".endpoints.huggingface.cloud"))
+    error = "HF_ENDPOINT must be the HTTPS inference URL ending in .endpoints.huggingface.cloud.";
+  else if (!process.env.HF_TOKEN?.trim()) error = "HF_TOKEN is empty. Set your own Hugging Face token in this terminal.";
+  if (error) {
+    console.error(error);
+    process.exit(1);
+  }
   backend(new URL("/v1/chat/completions",url),process.env.HF_TOKEN)
     .listen(8765,"127.0.0.1",()=>console.log("Halo Speak Out listening on 127.0.0.1:8765"));
 }
