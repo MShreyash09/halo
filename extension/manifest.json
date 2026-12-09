@@ -10,5 +10,8 @@
   "action": {
     "default_popup": "reader.html",
     "default_title": "Explain a passage"
-  }
+  },
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ]
 }

@@ -1,0 +1,62 @@
+import http from "node:http";
+import {pathToFileURL} from "node:url";
+
+export function diagram(content, passage) {
+  const spec = JSON.parse(content);
+  if (spec?.kind === "insufficient" && typeof spec.reason === "string" && spec.reason.trim())
+    return {title:"Model response", message:spec.reason};
+  const {n,focus,visible,quote} = spec ?? {};
+  const position = x => Number.isInteger(x) && x >= 1 && x <= n;
+  if (spec?.kind !== "mask" || !Number.isInteger(n) || n < 1 || n > 8 ||
+      !position(focus) || !Array.isArray(visible) || visible.length !== n ||
+      !visible.every(row => Array.isArray(row) && row.every(position) && new Set(row).size === row.length) ||
+      typeof quote !== "string" || !quote.trim() || !passage.includes(quote))
+    throw new Error("Invalid diagram");
+  return {title:"Model-generated attention mask", rows:visible, focus, quote};
+}
+
+export function backend(endpoint, token, request = fetch) {
+  return http.createServer(async (req,res) => {
+    const reply = (status, body) => {
+      res.writeHead(status, {"Content-Type":"application/json","Cache-Control":"no-store"});
+      res.end(JSON.stringify(body));
+    };
+    if (req.method !== "POST" || req.url !== "/explain") return reply(404,{error:"Unknown route."});
+    if (req.headers.host !== "127.0.0.1:8765" || !/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin || "") ||
+        req.headers["content-type"] !== "application/json") return reply(403,{error:"Use the extension."});
+    let input;
+    try {
+      let raw="";
+      req.setEncoding("utf8");
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 24000) return reply(413,{error:"Shorten the selection."});
+      }
+      input=JSON.parse(raw);
+      if (![input.passage,input.question].every(x=>typeof x==="string" && x.trim()) ||
+          input.passage.length>6000 || input.question.length>500) throw Error();
+    } catch {return reply(400,{error:"Enter a passage under 6001 characters and a question under 501."});}
+    try {
+      const response=await request(endpoint,{
+        method:"POST", signal:AbortSignal.timeout(90000),
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",temperature:0,max_tokens:550,messages:[
+          {role:"system",content:'Return only JSON. For token visibility use {"kind":"mask","n":4,"focus":3,"visible":[...],"quote":"exact passage excerpt"}. Use the requested focus, one-based positions, and one list per query token. Use four tokens unless specified (up to eight). If evidence is insufficient or the question is unsupported return {"kind":"insufficient","reason":"brief explanation"}.'},
+          {role:"user",content:JSON.stringify(input)}
+        ]})
+      });
+      if (!response.ok) return reply(502,{error:"HF endpoint returned HTTP "+response.status+". Check endpoint status and token permissions."});
+      const data=await response.json();
+      try {return reply(200,diagram(data.choices?.[0]?.message?.content,input.passage));}
+      catch {return reply(422,{error:"The model returned invalid diagram JSON or a quote outside the passage."});}
+    } catch {return reply(502,{error:"Endpoint unreachable or timed out. Check the URL and endpoint status."});}
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const url=new URL(process.env.HF_ENDPOINT || "");
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".endpoints.huggingface.cloud") || !process.env.HF_TOKEN)
+    throw new Error("Set HF_ENDPOINT to your dedicated HTTPS inference URL and HF_TOKEN to your own token.");
+  backend(new URL("/v1/chat/completions",url),process.env.HF_TOKEN)
+    .listen(8765,"127.0.0.1",()=>console.log("Halo Speak Out listening on 127.0.0.1:8765"));
+}

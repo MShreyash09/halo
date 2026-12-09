@@ -14,7 +14,7 @@ function render(result) {
   const table = document.createElement("table");
   table.createCaption().textContent = "Rows read · columns are visible positions";
   const labels = table.createTHead().insertRow();
-  for (const label of ["Token",1,2,3,4]) {
+  for (const label of ["Token", ...rows.map((_,i) => i+1)]) {
     const cell = document.createElement("th"); cell.scope="col"; cell.textContent=label; labels.append(cell);
   }
   const body = table.createTBody();
@@ -27,7 +27,7 @@ function render(result) {
     const row = body.insertRow(), label = document.createElement("th");
     label.scope="row"; label.textContent=token; row.append(label);
     if (token === focus) row.className="selected";
-    for (let j=1;j<=4;j++) {
+    for (let j=1;j<=rows.length;j++) {
       const cell=row.insertCell(), visible=allowed.includes(j);
       cell.textContent=visible?"Yes":"No"; if(visible) cell.className="visible";
     }
@@ -35,7 +35,29 @@ function render(result) {
   el("matrix").append(table);
   el("quote").textContent=result.quote; el("quote").hidden=false;
 }
-document.querySelector("form").onsubmit = event => {event.preventDefault(); render(explain(passage.value,question.value));};
+document.querySelector("form").onsubmit = async event => {
+  event.preventDefault();
+  if (event.submitter?.id !== "live") {
+    render(explain(passage.value, question.value));
+    return;
+  }
+  const controls = [...event.target.elements];
+  controls.forEach(control => control.disabled = true);
+  render({message:"Waiting for the deployed model..."});
+  try {
+    const response = await fetch("http://127.0.0.1:8765/explain", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({passage:passage.value, question:question.value})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Model request failed.");
+    render(data);
+  } catch (error) {
+    render({message:error instanceof TypeError ? "Cannot reach the local backend. Start backend/server.mjs and try again." : error.message});
+  } finally {
+    controls.forEach(control => control.disabled = false);
+  }
+};
 el("example").onclick = () => {
   passage.value=examples[exampleIndex++ % examples.length][0];
   question.value="Which positions can token 3 attend to?";
