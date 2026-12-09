@@ -1,4 +1,6 @@
 import {examples, explain} from "./rules.mjs";
+import {linearPlot} from "./linear.mjs";
+import {drawLine} from "./graph.mjs";
 const el = id => document.getElementById(id);
 const passage = el("passage"), question = el("question");
 let exampleIndex = 0;
@@ -8,6 +10,13 @@ function render(result) {
   el("quote").hidden = true;
   el("heading").textContent = result.title || "";
   el("answer").textContent = result.message || "";
+  if (result.kind === "linear_plot") {
+    drawLine(el("matrix"), result);
+    el("answer").textContent = "At x = 0, y = " + result.intercept + ". Each step of +1 in x changes y by " + result.slope + ".";
+    el("quote").textContent = result.quote;
+    el("quote").hidden = false;
+    return;
+  }
   if (!result.rows) return;
   const {rows,focus} = result;
   el("answer").textContent = "Token " + focus + " can use positions " + rows[focus-1].join(", ") + ". Select a token to inspect its row.";
@@ -38,7 +47,7 @@ function render(result) {
 document.querySelector("form").onsubmit = async event => {
   event.preventDefault();
   if (event.submitter?.id !== "live") {
-    render(explain(passage.value, question.value));
+    render(linearPlot(passage.value) || explain(passage.value, question.value));
     return;
   }
   const controls = [...event.target.elements];

@@ -1,8 +1,16 @@
 import http from "node:http";
 import {pathToFileURL} from "node:url";
 
+import {linearPlot} from "../extension/linear.mjs";
+
 export function diagram(content, passage) {
   const spec = JSON.parse(content);
+  if (spec?.kind === "linear_plot") {
+    const plot = linearPlot(passage);
+    if (!plot || spec.slope !== plot.slope || spec.intercept !== plot.intercept)
+      throw new Error("Equation mismatch");
+    return {...plot,title:"Model-generated linear plot"};
+  }
   if (spec?.kind === "insufficient" && typeof spec.reason === "string" && spec.reason.trim())
     return {title:"Model response", message:spec.reason};
   const {n,focus,visible,quote} = spec ?? {};
@@ -41,7 +49,7 @@ export function backend(endpoint, token, request = fetch) {
         method:"POST", signal:AbortSignal.timeout(90000),
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
         body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",temperature:0,max_tokens:550,messages:[
-          {role:"system",content:'Return only JSON. For token visibility use {"kind":"mask","n":4,"focus":3,"visible":[...],"quote":"exact passage excerpt"}. Use the requested focus, one-based positions, and one list per query token. Use four tokens unless specified (up to eight). If evidence is insufficient or the question is unsupported return {"kind":"insufficient","reason":"brief explanation"}.'},
+          {role:"system",content:'Return only JSON. For an explicit equation y = mx + b and a request to draw or explain it, return {"kind":"linear_plot","slope":m,"intercept":b} with numeric coefficients. The browser draws the graph. For token visibility use {"kind":"mask","n":4,"focus":3,"visible":[...],"quote":"exact passage excerpt"}. Use the requested focus, one-based positions, and one list per query token. Use four tokens unless specified (up to eight). If evidence is insufficient or the question is unsupported return {"kind":"insufficient","reason":"brief explanation"}.'},
           {role:"user",content:JSON.stringify(input)}
         ]})
       });
