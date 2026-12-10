@@ -1,1 +1,38 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Halo Speak Out</title><link rel="stylesheet" href="reader.css"></head><body><header>HALO SPEAK OUT</header><main><h1>Explore a passage</h1><form><label for="passage">Selected passage</label><textarea id="passage" required placeholder="Highlight text on a page, or paste it here."></textarea><button id="example" type="button">Use example</button><label for="question">Your question</label><input id="question" required value="Which positions can token 3 attend to?"><button class="primary">Visualize locally</button><button class="primary" id="live" type="submit">Ask deployed model</button></form><section aria-live="polite"><h2 id="heading"></h2><p id="answer"></p><div id="tokens"></div><div id="matrix"></div><blockquote id="quote" hidden></blockquote><details id="rawReply" hidden><summary>View raw model reply</summary><pre id="rawText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></section><footer>Local examples stay on this device. Ask deployed model sends the passage and question to your HF endpoint.</footer></main><script type="module" src="reader.js"></script></body></html>
+<!doctype html>
+<html lang="en" class="popup">
+<head>
+  <meta charset="utf-8">
+  <title>Halo Speak Out</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <header>Halo Speak Out</header>
+  <main>
+    <details id="editor" open>
+      <summary>Passage &amp; question</summary>
+      <form>
+        <label for="passage">Passage</label>
+        <button id="example" type="button">Use example</button>
+        <textarea id="passage" required placeholder="Highlight text on a page, or paste it here."></textarea>
+        <label for="question">Question</label>
+        <button type="button" id="talk">Hold to speak</button>
+        <input id="question" required value="Which positions can token 3 attend to?">
+        <div class="submit-actions">
+          <button class="primary">Visualize locally</button>
+          <button id="live" type="submit">Ask deployed model</button>
+        </div>
+      </form>
+    </details>
+    <section aria-live="polite">
+      <h2 id="heading"></h2>
+      <p id="answer"></p>
+      <div id="matrix"></div>
+      <blockquote id="quote" hidden></blockquote>
+      <div id="actions" hidden><button id="float">Float over page</button><button id="undock">Undock</button></div>
+      <details id="rawReply" hidden><summary>View raw model reply</summary><pre id="rawText"></pre></details>
+    </section>
+    <footer>Local analysis stays on this device. Asking the model sends your passage and question to Modal.</footer>
+  </main>
+  <script type="module" src="reader.js"></script>
+</body>
+</html>
