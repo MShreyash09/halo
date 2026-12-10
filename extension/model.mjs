@@ -10,6 +10,7 @@ export function validateInputs(passage, question) {
 export async function askDeployedModel({
   passage,
   question,
+  adapter = "4b",
   endpoint = LOCAL_ENDPOINT,
   fetchImpl = fetch
 }) {
@@ -18,7 +19,7 @@ export async function askDeployedModel({
     method: "POST",
     signal: AbortSignal.timeout(95000),
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({passage, question})
+    body: JSON.stringify({passage, question, adapter})
   });
   const data = await response.json();
   if (response.status === 422) return {validationError: data.error, raw: data.raw};

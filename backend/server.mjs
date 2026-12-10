@@ -55,10 +55,12 @@ export function backend(endpoint, token, request = fetch) {
           input.passage.length>6000 || input.question.length>500) throw Error();
     } catch {return reply(400,{error:"Enter a passage under 6001 characters and a question under 501."});}
     try {
+      if (input.adapter !== undefined && !["4b", "32b"].includes(input.adapter))
+        return reply(400,{error:"Unknown trained model."});
       const response=await request(endpoint,{
         method:"POST", signal:AbortSignal.timeout(90000),
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-        body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",temperature:0,seed:42,max_tokens:550,messages:[
+        body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",...(input.adapter ? {adapter:input.adapter} : {}),temperature:0,seed:42,max_tokens:550,messages:[
           {role:"system",content:linearPlot(input.passage) ? equationPrompt : attentionPrompt},
           {role:"user",content:"Passage: "+input.passage+"\nQuestion: "+input.question}
         ]})

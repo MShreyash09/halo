@@ -17,6 +17,11 @@
         <label for="question">Question</label>
         <button type="button" id="talk">Hold to speak</button>
         <input id="question" required value="Which positions can token 3 attend to?">
+        <label for="adapter">Trained model</label>
+        <select id="adapter" name="adapter">
+          <option value="4b">Qwen3-4B · 5 epochs</option>
+          <option value="32b">Qwen3-32B · 10 epochs</option>
+        </select>
         <div class="submit-actions">
           <button class="primary">Visualize locally</button>
           <button id="live" type="submit">Ask deployed model</button>

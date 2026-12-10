@@ -63,7 +63,8 @@ document.querySelector("form").onsubmit = async event => {
   try {
     const data = await askDeployedModel({
       passage: passage.value,
-      question: question.value
+      question: question.value,
+      adapter: el("adapter").value
     });
     if (data.validationError) {
       render({title:"Response validation failed",message:data.validationError,raw:data.raw});
