@@ -9,11 +9,11 @@ const attentionPrompt = readFileSync(new URL("../benchmark/attention-v1/prompt.t
   .replaceAll("\r\n", "\n").trim();
 const equationPrompt = 'Return only JSON. For an explicit equation y = mx + b and a request to draw or explain it, return {"kind":"linear_plot","slope":m,"intercept":b} with numeric coefficients. Otherwise return {"kind":"insufficient","reason":"brief explanation"}.';
 
-const chartPrompt = 'Infer linear series only when the passage gives enough numeric observations and states a constant rate or linear relationship. Return only bare JSON {"kind":"line_chart","domain":[start,end],"series":[{"label":"series name","slope":number,"intercept":number}]}. Derive each slope from the observations and each intercept at x=0. Use the stated time range or include the observations and zero. If the data is insufficient, return {"kind":"insufficient","reason":"brief explanation"}. Do not add Markdown.';
+const chartPrompt = 'Extract the two original observed data points for each linear series. Return only bare JSON {"kind":"line_chart","domain":[start,end],"series":[{"label":"series name verbatim from passage","points":[{"xy":[x1,y1],"quote":"exact passage substring containing both numbers"},{"xy":[x2,y2],"quote":"exact passage substring containing both numbers"}]}]}. For time and volume use time as x and volume as y. Copy observed numbers exactly. Use the stated test range if available. Only extract a linear series if the passage states a constant rate or linear relationship. If insufficient, return {"kind":"insufficient","reason":"brief explanation"}.';
 
 export function diagram(content, passage, allowChart = false) {
   const spec = JSON.parse(content);
-  if (allowChart && spec?.kind === "line_chart") return validateLineChart(spec);
+  if (allowChart && spec?.kind === "line_chart") return validateLineChart(spec, passage);
   if (spec?.kind === "linear_plot") {
     const plot = linearPlot(passage);
     if (!plot || spec.slope !== plot.slope || spec.intercept !== plot.intercept)
