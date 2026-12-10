@@ -1,1 +1,99 @@
-*{box-sizing:border-box}body{width:390px;margin:0;background:#faf9f4;color:#193b36;font:14px/1.45 system-ui}header{background:#19473f;color:#fff;padding:13px 22px;font-weight:700;letter-spacing:.12em;font-size:11px}main{padding:18px 22px}h1,h2{font-family:Georgia,serif;margin:0 0 12px}h1{font-size:29px}h2{font-size:20px}label{display:block;font-weight:650;margin:10px 0 4px}textarea,input{display:block;width:100%;border:1px solid #a9bab0;border-radius:6px;padding:9px;font:inherit;background:white;color:inherit}textarea{height:70px;resize:vertical}button{cursor:pointer;background:white;color:#15594b;border:1px solid #a6b8ae;border-radius:5px;padding:5px 10px;margin:5px 5px 0 0}.primary,button[aria-pressed=true]{background:#15594b;color:white}.primary{padding:8px 16px}section{margin-top:18px}table{border-spacing:3px;text-align:center;width:100%;margin-top:8px}td{background:#e4e8e1;border-radius:3px}.visible{background:#bdd9cb}tr.selected td.visible{background:#116753;color:white}blockquote{margin:12px 0;border-left:3px solid #418d74;padding-left:10px}footer{font-size:11px;color:#556b62;margin-top:14px}
+:root {
+  color-scheme:light;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;
+  color:#172640;
+  background:#e4eaf8;
+}
+* {box-sizing:border-box}
+body {
+  width:390px;margin:0;min-height:100vh;
+  background:radial-gradient(ellipse at 110% 0%,#a6d7ed 0,transparent 52%),
+    radial-gradient(ellipse at -10% 40%,#d2c6f6 0,transparent 55%),
+    linear-gradient(155deg,#f4f7ff,#e2ebf9 65%,#d8e8ec);
+}
+header {
+  display:flex;align-items:center;gap:9px;padding:16px 22px 0;
+  font-size:10px;font-weight:750;letter-spacing:.15em;color:#314363;
+}
+header::before {
+  content:"";width:18px;height:18px;border-radius:50%;
+  background:radial-gradient(circle at 33% 25%,white 1%,#b4daf6 22%,#8185c8 55%,#d5e8fc 78%);
+  box-shadow:inset 0 0 0 1px #fffc,0 2px 5px #344b7530;
+}
+main {padding:12px 18px 14px}
+h1,h2 {line-height:1.12;letter-spacing:-.045em;margin:0 0 12px}
+h1 {font-size:30px;font-weight:650}
+h2 {font-size:20px}
+form,.viewer main,#matrix article {
+  border:1px solid #ffffffce;border-radius:22px;
+  background:linear-gradient(145deg,#ffffffae,#f7faff77);
+  backdrop-filter:blur(18px) saturate(125%);
+  box-shadow:inset 0 1px 0 #fff,0 6px 22px #33476712;
+}
+form {padding:14px;display:grid;grid-template-columns:1fr auto;gap:8px}
+label {align-self:center;font-size:12px;font-weight:650}
+label[for=passage],#example {grid-row:1}
+label[for=question],#talk {grid-row:3}
+#example,#talk {grid-column:2;justify-self:end;font-size:11px;padding:4px 9px}
+input,textarea {width:100%;grid-column:1/-1;border:1px solid #91a2bb80;border-radius:12px;
+  background:#fffc;color:inherit;font:inherit;padding:8px 10px}
+textarea {height:66px;resize:vertical}
+#question {grid-row:4}
+button {cursor:pointer;font:inherit;font-weight:550;color:#243655;border-radius:20px;
+  border:1px solid #a1afc780;padding:7px 12px;background:linear-gradient(#fffffff0,#edf2facc);
+  box-shadow:inset 0 1px #fff,0 1px 3px #22375412}
+button:hover {filter:brightness(.97)}
+button:disabled {opacity:.6;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible {outline:3px solid #486bd1;outline-offset:2px}
+#live {color:white;background:linear-gradient(160deg,#41679d,#29436d);box-shadow:inset 0 1px #ffffff50}
+#talk {touch-action:none}
+#actions {margin:8px 0}
+#matrix article,#matrix button {padding:10px 14px}
+#matrix button {width:100%;text-align:left;overflow-wrap:anywhere;border-radius:14px}
+#matrix g[role=button] {cursor:pointer}
+#matrix p {font-weight:550}
+#rawText,blockquote,.viewer details p {white-space:pre-wrap;overflow-wrap:anywhere}
+footer {color:#43536d;font-size:11px;margin-top:12px}
+body:not(.viewer) #matrix svg {display:block;width:100%;max-height:240px}
+body.viewer {width:auto;height:100dvh;min-height:0;display:flex;flex-direction:column}
+.viewer main {margin:10px;flex:1;min-height:0;display:flex;flex-direction:column}
+.viewer h1 {font-size:clamp(18px,4vh,29px);margin-bottom:5px}
+.viewer #matrix {display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto}
+.viewer #matrix svg {flex:1;width:100%;min-height:0;height:0}
+.viewer #matrix p {margin:4px 0}
+.viewer #matrix button,.viewer details {max-height:20vh;overflow:auto;flex-shrink:0}
+.viewer summary {cursor:pointer;padding:4px}
+.viewer #resize {position:fixed;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;user-select:none}
+.viewer #resize::after {content:"";position:absolute;inset:4px;background:repeating-linear-gradient(135deg,transparent 0 3px,#52678a 3px 5px);clip-path:polygon(100% 0,100% 100%,0 100%)}
+@media (prefers-reduced-transparency:reduce) {
+  form,.viewer main,#matrix article {background:#f4f7fc;backdrop-filter:none}
+}
+
+/* Chrome owns the popup frame. Inset the reader so its corners stay visible. */
+html.popup {background:#e3e8ee;padding:4px}
+.popup body {
+  width:384px;min-height:0;max-height:calc(600px - 8px);overflow:auto;
+  scrollbar-width:thin;border-radius:20px;border:1px solid #fff;
+  background:linear-gradient(145deg,#fafbfe,#eef3f8 75%,#e9f1f5);
+}
+.popup header {padding:17px 20px 13px;font-size:14px;letter-spacing:-.025em;color:#23334a}
+.popup header::before {width:16px;height:16px}
+.popup main {padding:0 20px 16px}
+.popup #editor {border-block:1px solid #cdd6e0}
+.popup summary {cursor:pointer;font-size:12px;color:#45566d;padding:9px 0}
+.popup form {border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;padding:2px 0 14px;gap:6px}
+.popup input,.popup textarea {border-radius:8px;background:#ffffffa6;font-size:13px}
+.popup textarea {height:68px}
+.popup button {background:none;box-shadow:none;border:0;border-radius:5px}
+.popup button:hover {background:#dfe7f1;filter:none}
+.popup #example,.popup #talk,.popup #actions button {color:#3d5b80;font-size:12px}
+.popup .submit-actions {grid-column:1/-1;display:flex;align-items:center;gap:9px;margin-top:5px}
+.popup .submit-actions button {font-size:12px;padding:8px 12px}
+.popup #live {background:#324c70;color:white;box-shadow:none;border-radius:8px}
+.popup #heading {margin:15px 0 8px}
+.popup #heading:empty,.popup #answer:empty {display:none}
+.popup #matrix p {margin:8px 0;font-size:13px}
+.popup #matrix button {border-radius:0;border-left:2px solid #95a9c2;padding:3px 10px;color:#425570;font-weight:400}
+.popup #actions {border-top:1px solid #d1dae4;margin:12px 0 0;padding-top:4px}
+.popup #actions button {padding:6px 8px}
+.popup footer {font-size:11px;line-height:1.4;margin-top:12px}
