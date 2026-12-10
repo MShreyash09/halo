@@ -72,7 +72,7 @@ document.querySelector("form").onsubmit = async event => {
     render(data);
     if (payload) await openView("float");
   } catch (error) {
-    render({message:error instanceof TypeError ? "Cannot reach the Modal endpoint. Check your connection and try again." : error.message});
+    render({message:error instanceof TypeError ? "Cannot reach the local backend. Start the team bridge and try again." : error.message});
   } finally {
     controls.forEach(control => control.disabled = false);
   }
@@ -128,3 +128,4 @@ if (!Recognition) {
   talk.addEventListener("keyup", () => recording?.stop());
   talk.addEventListener("blur", () => recording?.stop());
 }
+

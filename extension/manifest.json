@@ -13,9 +13,10 @@
     "default_title": "Explain a passage"
   },
   "host_permissions": [
-    "https://shreyashmandlapure09--halospeakout-trained-trained-chat.us-east.modal.run/*"
+    "http://127.0.0.1:8765/*"
   ],
   "background": {
     "service_worker": "background.js"
   }
 }
+
