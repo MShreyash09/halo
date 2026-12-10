@@ -1,3 +1,19 @@
+import {askDeployedModel} from "./model.mjs";
+
+async function complete(entry) {
+  const keepAlive=setInterval(()=>chrome.runtime.getPlatformInfo(),20000);
+  try {
+    const data = await askDeployedModel(entry);
+    entry.result = data.validationError ?
+      {title:"Response validation failed", message:data.validationError,raw:data.raw} : data;
+  } catch (error) {
+    entry.result = {message:error instanceof TypeError ?
+      "Cannot reach the local backend. Start the team bridge and try again." : error.message};
+  }
+  finally { clearInterval(keepAlive); }
+  await chrome.storage.local.set({["haloHistory:"+entry.id]:entry});
+}
+
 async function showDiagram({mode, tabId, payload}) {
   if (mode === "float") {
     try {
@@ -14,6 +30,10 @@ async function showDiagram({mode, tabId, payload}) {
     width:700, height:640, focused:true});
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message.mode === "ask") {
+    complete(message.entry).then(() => respond({ok:true}), error => respond({error:error.message}));
+    return true;
+  }
   if (!["float", "undock"].includes(message.mode)) return;
   showDiagram(message).then(() => respond({ok:true}), error => respond({error:error.message}));
   return true;

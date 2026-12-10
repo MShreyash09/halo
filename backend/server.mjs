@@ -2,14 +2,18 @@ import {readFileSync} from "node:fs";
 import http from "node:http";
 import {pathToFileURL} from "node:url";
 
+import {validateLineChart} from "../extension/line-chart.mjs";
 import {linearPlot} from "../extension/linear.mjs";
 
 const attentionPrompt = readFileSync(new URL("../benchmark/attention-v1/prompt.txt", import.meta.url), "utf8")
   .replaceAll("\r\n", "\n").trim();
 const equationPrompt = 'Return only JSON. For an explicit equation y = mx + b and a request to draw or explain it, return {"kind":"linear_plot","slope":m,"intercept":b} with numeric coefficients. Otherwise return {"kind":"insufficient","reason":"brief explanation"}.';
 
-export function diagram(content, passage) {
+const chartPrompt = 'Infer linear series only when the passage gives enough numeric observations and states a constant rate or linear relationship. Return only bare JSON {"kind":"line_chart","domain":[start,end],"series":[{"label":"series name","slope":number,"intercept":number}]}. Derive each slope from the observations and each intercept at x=0. Use the stated time range or include the observations and zero. If the data is insufficient, return {"kind":"insufficient","reason":"brief explanation"}. Do not add Markdown.';
+
+export function diagram(content, passage, allowChart = false) {
   const spec = JSON.parse(content);
+  if (allowChart && spec?.kind === "line_chart") return validateLineChart(spec);
   if (spec?.kind === "linear_plot") {
     const plot = linearPlot(passage);
     if (!plot || spec.slope !== plot.slope || spec.intercept !== plot.intercept)
@@ -57,18 +61,19 @@ export function backend(endpoint, token, request = fetch) {
     try {
       if (input.adapter !== undefined && !["4b", "32b"].includes(input.adapter))
         return reply(400,{error:"Unknown trained model."});
+      const chart = !linearPlot(input.passage) && /\b(plot|graph|chart|linear|lines)\b/i.test(input.question);
       const response=await request(endpoint,{
         method:"POST", signal:AbortSignal.timeout(90000),
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
         body:JSON.stringify({model:"Qwen/Qwen3-4B-Instruct-2507",...(input.adapter ? {adapter:input.adapter} : {}),temperature:0,seed:42,max_tokens:550,messages:[
-          {role:"system",content:linearPlot(input.passage) ? equationPrompt : attentionPrompt},
+          {role:"system",content:linearPlot(input.passage) ? equationPrompt : chart ? chartPrompt : attentionPrompt},
           {role:"user",content:"Passage: "+input.passage+"\nQuestion: "+input.question}
         ]})
       });
       if (!response.ok) return reply(502,{error:"HF endpoint returned HTTP "+response.status+". Check endpoint status and token permissions."});
       const data=await response.json();
       const raw = data.choices?.[0]?.message?.content;
-      try {return reply(200,{...diagram(raw,input.passage),raw});}
+      try {return reply(200,{...diagram(raw,input.passage,chart),raw});}
       catch (error) {
         const reason = error instanceof SyntaxError ? "The reply is not valid JSON." : error.message;
         return reply(422,{error:reason,raw:typeof raw === "string" ? raw : "(No text returned)"});

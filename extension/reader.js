@@ -1,7 +1,7 @@
 import {examples, explain} from "./rules.mjs";
 import {linearPlot} from "./linear.mjs";
-import {drawLine} from "./graph.mjs";
-import {askDeployedModel} from "./model.mjs";
+import {drawLine,drawLineChart} from "./graph.mjs";
+
 const el = id => document.getElementById(id);
 const passage = el("passage"), question = el("question");
 const sourceTab = chrome.tabs.query({active:true,currentWindow:true}).then(([tab]) => tab.id);
@@ -25,6 +25,10 @@ function render(result) {
   el("quote").hidden = true;
   el("heading").textContent = result.title || "";
   el("answer").textContent = result.message || "";
+  if (result.kind === "line_chart") {
+    drawLineChart(el("matrix"),result);
+    return;
+  }
   if (result.kind === "linear_plot") {
     el("editor").open = false;
     drawLine(el("matrix"), result);
@@ -57,33 +61,59 @@ document.querySelector("form").onsubmit = async event => {
     if (payload) await openView("float");
     return;
   }
-  const controls = [...event.target.elements].filter(control => !control.disabled);
-  controls.forEach(control => control.disabled = true);
+  const entry={...currentDraft(), id:crypto.randomUUID(), created:Date.now()};
+  const key="haloHistory:"+entry.id;
+  await chrome.storage.local.set({haloDraft:entry,[key]:entry});
+  currentId=entry.id;
   render({message:"Waiting for the deployed model..."});
-  try {
-    const data = await askDeployedModel({
-      passage: passage.value,
-      question: question.value,
-      adapter: el("adapter").value
-    });
-    if (data.validationError) {
-      render({title:"Response validation failed",message:data.validationError,raw:data.raw});
-      return;
-    }
-    render(data);
-    if (payload) await openView("float");
-  } catch (error) {
-    render({message:error instanceof TypeError ? "Cannot reach the local backend. Start the team bridge and try again." : error.message});
-  } finally {
-    controls.forEach(control => control.disabled = false);
+  chrome.runtime.sendMessage({mode:"ask",entry}).catch(()=>{});
+};
+const history=el("history"), adapter=el("adapter");
+let currentId;
+function currentDraft() {
+  return {passage:passage.value,question:question.value,adapter:adapter.value};
+}
+function saveDraft() {
+  currentId=undefined;
+  history.value="";
+  chrome.storage.local.set({haloDraft:currentDraft()});
+}
+function restore(entry) {
+  currentId=entry.id;
+  passage.value=entry.passage;
+  question.value=entry.question;
+  adapter.value=entry.adapter;
+  el("editor").open=true;
+  render(entry.result ?? (entry.id ? {message:"Request saved. If it remains pending, submit it again."} : {}));
+}
+async function refreshHistory() {
+  const stored=await chrome.storage.local.get(null);
+  const entries=Object.entries(stored).filter(([key])=>key.startsWith("haloHistory:"))
+    .map(([,entry])=>entry).sort((a,b)=>b.created-a.created);
+  history.replaceChildren(new Option("Current draft",""),...entries.map(entry=>
+    new Option(entry.adapter.toUpperCase()+" · "+entry.question.slice(0,65),entry.id)));
+  history.value=currentId ?? "";
+}
+history.onchange=async()=>{
+  const key=history.value ? "haloHistory:"+history.value : "haloDraft";
+  const entry=(await chrome.storage.local.get(key))[key];
+  if(entry) {
+    restore(entry);
+    await chrome.storage.local.set({haloDraft:entry});
   }
 };
+chrome.storage.onChanged.addListener(changes=>{
+  const entry=changes["haloHistory:"+currentId]?.newValue;
+  if(entry?.result) render(entry.result);
+  if(Object.keys(changes).some(key=>key.startsWith("haloHistory:"))) refreshHistory();
+});
 el("example").onclick = () => {
   passage.value=examples[exampleIndex++ % examples.length][0];
   question.value="Which positions can token 3 attend to?";
+  saveDraft();
   render(explain(passage.value,question.value));
 };
-for(const field of [passage,question]) field.oninput=()=>render({});
+for(const field of [passage,question,adapter]) field.oninput=()=>{saveDraft();render({});};
 async function readSelection(){
   try {
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
@@ -92,7 +122,12 @@ async function readSelection(){
     if (!passage.value) el("answer").textContent="No passage selected. Highlight text or paste a passage.";
   } catch {captureBlocked = true; if(!passage.value) el("answer").textContent="Paste a passage or use an example on this page.";}
 }
-readSelection();
+const {haloDraft}=await chrome.storage.local.get("haloDraft");
+if(haloDraft){
+  const key="haloHistory:"+haloDraft.id;
+  restore((await chrome.storage.local.get(key))[key] ?? haloDraft);
+} else await readSelection();
+await refreshHistory();
 
 passage.addEventListener("invalid", () => {
   if (!passage.value.trim()) render({message:"No passage selected. Highlight text or paste a passage."});
@@ -112,6 +147,7 @@ if (!Recognition) {
     recognition.continuous = true;
     recognition.onresult = event => {
       question.value = Array.from(event.results, result => result[0].transcript).join(" ").trim();
+      saveDraft();
       render({});
     };
     recognition.onerror = event => render({message:"Speech input: " + event.error + ". You can type your question."});
