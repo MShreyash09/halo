@@ -1,3 +1,42 @@
+function addProbe(container, svg, {start, end, px, py, top, bottom, series}) {
+  const label = document.createElement("label");
+  label.textContent = "Explore x";
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = start;
+  slider.max = end;
+  slider.step = (end - start) / 240;
+  slider.value = Math.min(end, Math.max(start, 0));
+  const readout = document.createElement("output");
+  label.append(slider);
+  container.append(label, readout);
+
+  function mark(tag, attributes) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    svg.append(node);
+    return node;
+  }
+
+  const guide = mark("line", {y1:top,y2:bottom,stroke:"#56677a","stroke-dasharray":"4 3"});
+  const dots = series.map(({color}) => mark("circle", {r:5,fill:color,stroke:"white","stroke-width":2}));
+  const format = number => Number(number.toPrecision(6));
+  function update() {
+    const x = Number(slider.value), screenX = px(x);
+    guide.setAttribute("x1",screenX);
+    guide.setAttribute("x2",screenX);
+    const values = series.map(({label,value},i) => {
+      const y = value(x);
+      dots[i].setAttribute("cx",screenX);
+      dots[i].setAttribute("cy",py(y));
+      return label + " = " + format(y);
+    });
+    readout.textContent = ["x = " + format(x), ...values].join(" · ");
+  }
+  slider.addEventListener("input",update);
+  update();
+}
+
 export function drawLine(container, {slope,intercept,quote}) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 320 190");
@@ -26,6 +65,8 @@ export function drawLine(container, {slope,intercept,quote}) {
   }
   add("text",{x:293,y:py(0)+4},"x"); add("text",{x:px(0)-13,y:18},"y");
   container.append(svg);
+  addProbe(container, svg, {start:-1,end:2,px,py,top:26,bottom:158,
+    series:[{label:"y",value,color:"#13705e"}]});
 }
 
 export function drawLineChart(container, {domain:[start,end],series}) {
@@ -52,8 +93,9 @@ export function drawLineChart(container, {domain:[start,end],series}) {
     add("text",{x:x(t),y:184,"text-anchor":"middle","font-size":11},fmt(t));
   }
   const legend=document.createElement("ul");
+  const colors=["#13705e","#315eac","#ac4a27","#7951a1"];
   series.forEach((line,i)=>{
-    const color=["#13705e","#315eac","#ac4a27","#7951a1"][i];
+    const color=colors[i];
     add("line",{x1:x(start),y1:y(value(line,start)),x2:x(end),y2:y(value(line,end)),stroke:color,"stroke-width":3});
     const item=document.createElement("li");
     item.style.color=color;
@@ -71,4 +113,6 @@ export function drawLineChart(container, {domain:[start,end],series}) {
     }
   }
   container.append(svg,legend);
+  addProbe(container, svg, {start,end,px:x,py:y,top:26,bottom:166,
+    series:series.map((line,i)=>({label:line.label,value:t=>value(line,t),color:colors[i]}))});
 }
